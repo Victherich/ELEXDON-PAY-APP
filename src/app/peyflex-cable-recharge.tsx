@@ -1,3 +1,9 @@
+
+
+
+
+
+
 // import React, { useCallback, useEffect, useState } from 'react';
 // import {
 //   ActivityIndicator,
@@ -22,12 +28,19 @@
 //   amount: number | string;
 // };
 
+// type PriceItem = {
+//   id: string | number;
+//   price: number | string;
+// };
+
 // type CableReceipt = {
 //   id: string;
 //   reference: string;
 //   service: string;
 //   recipient: string;
 //   customer_name?: string;
+//   bouquet_amount?: number;
+//   service_fee?: number;
 //   amount: number;
 //   initial_balance: number;
 //   final_balance: number;
@@ -49,6 +62,8 @@
 //   iconColor: string;
 //   buttons: AppModalButton[];
 // };
+
+// const CABLE_SERVICE_FEE_NAIRA = 100;
 
 // const PROVIDERS: { id: string; name: string; accent: string }[] = [
 //   { id: 'dstv', name: 'DSTV', accent: '#0284c7' },
@@ -80,7 +95,12 @@
 
 // export default function PeyflexCableRechargeNative() {
 //   const router = useRouter();
-//   const { api_url, user, fetchUserProfileById } = useApp();
+//   const { api_url, user, prices, fetchUserProfileById } = useApp() as {
+//     api_url?: string;
+//     user?: { id?: number | string; balance?: number | string };
+//     prices?: PriceItem[];
+//     fetchUserProfileById?: () => Promise<void> | void;
+//   };
 
 //   const userId = user?.id;
 //   const userBalance = user?.balance;
@@ -117,6 +137,14 @@
 //       setBalance(parseAmount(userBalance));
 //     }
 //   }, [userBalance]);
+
+//   const dynamicCableFee = prices?.find((p) => String(p.id) === '46')?.price;
+//   const serviceFee =
+//     dynamicCableFee !== undefined &&
+//     dynamicCableFee !== null &&
+//     !Number.isNaN(Number(dynamicCableFee))
+//       ? Number(dynamicCableFee)
+//       : CABLE_SERVICE_FEE_NAIRA;
 
 //   const showModal = (
 //     title: string,
@@ -199,6 +227,8 @@
 
 //   const activePlan = plans.find((p) => p.code === selectedPlanCode) || null;
 //   const planAmount = activePlan ? parseAmount(activePlan.amount) : 0;
+//   const activeFee = activePlan && planAmount > 0 ? serviceFee : 0;
+//   const totalDebit = activePlan && planAmount > 0 ? planAmount + activeFee : 0;
 //   const cleanIuc = iuc.replace(/\s+/g, '');
 //   const cleanPhone = phone.replace(/\D/g, '');
 
@@ -308,8 +338,8 @@
 //     if (planAmount <= 0) {
 //       return 'Invalid subscription amount.';
 //     }
-//     if (planAmount > balance) {
-//       return 'Insufficient wallet balance for this cable subscription.';
+//     if (totalDebit > balance) {
+//       return `Insufficient wallet balance. You need ${formatNaira(totalDebit)} (${formatNaira(planAmount)} plan + ${formatNaira(activeFee)} fee).`;
 //     }
 //     return null;
 //   };
@@ -353,6 +383,8 @@
 //           iuc: cleanIuc,
 //           phone: cleanPhone,
 //           amount: planAmount,
+//           service_fee: activeFee,
+//           total_amount: totalDebit,
 //           customer_name: customerName,
 //         }),
 //       });
@@ -372,7 +404,7 @@
 //       const updatedBalance =
 //         typeof result.new_balance === 'number' && Number.isFinite(result.new_balance)
 //           ? result.new_balance
-//           : Math.max(0, previousBalance - planAmount);
+//           : Math.max(0, previousBalance - totalDebit);
 
 //       setBalance(updatedBalance);
 
@@ -386,7 +418,9 @@
 //         service: `${identifier.toUpperCase()} Cable (${activePlan.label})`,
 //         recipient: cleanIuc,
 //         customer_name: customerName,
-//         amount: planAmount,
+//         bouquet_amount: planAmount,
+//         service_fee: activeFee,
+//         amount: totalDebit,
 //         initial_balance: previousBalance,
 //         final_balance: updatedBalance,
 //         status: 'success',
@@ -397,7 +431,7 @@
 
 //       showModal(
 //         'Subscription Active',
-//         `${activePlan.label} applied to IUC ${cleanIuc}`,
+//         `${activePlan.label} applied to IUC ${cleanIuc} (Total charged: ${formatNaira(totalDebit)})`,
 //         [{ text: 'OK', variant: 'primary' }],
 //         'checkmark-circle-outline',
 //         '#16a34a'
@@ -594,6 +628,23 @@
 //               />
 //             </View>
 
+//             {activePlan && planAmount > 0 && (
+//               <View style={styles.breakdownBox}>
+//                 <View style={styles.breakdownLine}>
+//                   <Text style={styles.breakdownText}>Bouquet Price</Text>
+//                   <Text style={styles.breakdownText}>{formatNaira(planAmount)}</Text>
+//                 </View>
+//                 <View style={styles.breakdownLine}>
+//                   <Text style={styles.breakdownText}>Service Fee</Text>
+//                   <Text style={styles.breakdownText}>{formatNaira(activeFee)}</Text>
+//                 </View>
+//                 <View style={styles.breakdownLine}>
+//                   <Text style={styles.breakdownBold}>Total Wallet Charge</Text>
+//                   <Text style={styles.breakdownBold}>{formatNaira(totalDebit)}</Text>
+//                 </View>
+//               </View>
+//             )}
+
 //             <TouchableOpacity
 //               activeOpacity={0.85}
 //               disabled={submitting || !activePlan || !customerName}
@@ -613,7 +664,7 @@
 //                 </View>
 //               ) : (
 //                 <Text style={styles.submitButtonText}>
-//                   {`Subscribe Cable${activePlan ? ` (${formatNaira(planAmount)})` : ''}`}
+//                   {`Subscribe Cable${activePlan ? ` (${formatNaira(totalDebit)})` : ''}`}
 //                 </Text>
 //               )}
 //             </TouchableOpacity>
@@ -634,8 +685,24 @@
 //                   <Text style={styles.receiptBold}>IUC</Text>
 //                   <Text style={styles.receiptValue}>{lastReceipt.recipient}</Text>
 //                 </View>
+//                 {lastReceipt.bouquet_amount !== undefined ? (
+//                   <View style={styles.receiptLine}>
+//                     <Text style={styles.receiptBold}>Bouquet Amount</Text>
+//                     <Text style={styles.receiptValue}>
+//                       {formatNaira(lastReceipt.bouquet_amount)}
+//                     </Text>
+//                   </View>
+//                 ) : null}
+//                 {lastReceipt.service_fee !== undefined ? (
+//                   <View style={styles.receiptLine}>
+//                     <Text style={styles.receiptBold}>Service Fee</Text>
+//                     <Text style={styles.receiptValue}>
+//                       {formatNaira(lastReceipt.service_fee)}
+//                     </Text>
+//                   </View>
+//                 ) : null}
 //                 <View style={styles.receiptLine}>
-//                   <Text style={styles.receiptBold}>Amount</Text>
+//                   <Text style={styles.receiptBold}>Total Charged</Text>
 //                   <Text style={styles.receiptValue}>
 //                     {formatNaira(lastReceipt.amount)}
 //                   </Text>
@@ -739,7 +806,6 @@
 //   },
 //   card: {
 //     backgroundColor: '#ffffff',
-//     // borderWidth: 1,
 //     borderColor: '#e2e8f0',
 //     borderRadius: 10,
 //     padding: 12,
@@ -755,8 +821,7 @@
 //   title: {
 //     fontSize: 16,
 //     fontWeight: '700',
-//     // color: '#0f172a',
-//     color:"#2563eb"
+//     color: '#2563eb',
 //   },
 //   balanceBadge: {
 //     backgroundColor: '#eff6ff',
@@ -905,6 +970,29 @@
 //   planPriceSelected: {
 //     color: '#1d4ed8',
 //   },
+//   breakdownBox: {
+//     padding: 10,
+//     borderRadius: 6,
+//     borderWidth: 1,
+//     borderColor: '#e2e8f0',
+//     backgroundColor: '#f8fafc',
+//     gap: 4,
+//   },
+//   breakdownLine: {
+//     flexDirection: 'row',
+//     justifyContent: 'space-between',
+//     gap: 10,
+//   },
+//   breakdownText: {
+//     fontSize: 12,
+//     fontWeight: '500',
+//     color: '#334155',
+//   },
+//   breakdownBold: {
+//     fontSize: 12,
+//     fontWeight: '700',
+//     color: '#0f172a',
+//   },
 //   submitButton: {
 //     width: '100%',
 //     paddingVertical: 12,
@@ -1045,8 +1133,7 @@
 
 
 
-
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -1063,6 +1150,11 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useApp } from '@/context/AppContext';
+
+type CableProvider = {
+  identifier: string;
+  name: string;
+};
 
 type CablePlan = {
   code: string;
@@ -1107,12 +1199,6 @@ type AppModalState = {
 
 const CABLE_SERVICE_FEE_NAIRA = 100;
 
-const PROVIDERS: { id: string; name: string; accent: string }[] = [
-  { id: 'dstv', name: 'DSTV', accent: '#0284c7' },
-  { id: 'gotv', name: 'GOTV', accent: '#16a34a' },
-  { id: 'startimes', name: 'STARTIMES', accent: '#ea580c' },
-];
-
 const parseAmount = (value: unknown): number => {
   const parsed = Number.parseFloat(String(value ?? '0'));
   return Number.isFinite(parsed) ? parsed : 0;
@@ -1149,10 +1235,15 @@ export default function PeyflexCableRechargeNative() {
   const trimmedApiUrl = api_url ? String(api_url).replace(/\/+$/, '') : '';
   const apiBaseUrl = trimmedApiUrl ? `${trimmedApiUrl}/peyflex` : '';
 
-  const [identifier, setIdentifier] = useState<string>('startimes');
+  const [providers, setProviders] = useState<CableProvider[]>([]);
+  const [loadingProviders, setLoadingProviders] = useState<boolean>(false);
+  const [providersError, setProvidersError] = useState<string>('');
+
+  const [identifier, setIdentifier] = useState<string>('');
   const [plans, setPlans] = useState<CablePlan[]>([]);
   const [selectedPlanCode, setSelectedPlanCode] = useState<string>('');
   const [loadingPlans, setLoadingPlans] = useState<boolean>(false);
+  const [plansError, setPlansError] = useState<string>('');
 
   const [iuc, setIuc] = useState<string>('');
   const [customerName, setCustomerName] = useState<string>('');
@@ -1173,6 +1264,8 @@ export default function PeyflexCableRechargeNative() {
     iconColor: '#2563eb',
     buttons: [{ text: 'OK', variant: 'primary' }],
   });
+
+  const plansRequestRef = useRef<number>(0);
 
   useEffect(() => {
     if (userBalance !== undefined && userBalance !== null) {
@@ -1213,7 +1306,7 @@ export default function PeyflexCableRechargeNative() {
     setLoadingWallet(true);
     try {
       const res = await fetch(
-        `${apiBaseUrl}/get_wallet_summary.php?userId=${encodeURIComponent(String(userId))}`,
+        `${apiBaseUrl}/get_wallet_summary.php?userId=${encodeURIComponent(String(userId))}&_t=${Date.now()}`,
         { cache: 'no-store' }
       );
       const text = await res.text();
@@ -1228,32 +1321,102 @@ export default function PeyflexCableRechargeNative() {
     }
   }, [apiBaseUrl, userId]);
 
+  const loadCableProviders = useCallback(async (): Promise<void> => {
+    if (!apiBaseUrl) return;
+    setLoadingProviders(true);
+    setProvidersError('');
+    setProviders([]);
+    setIdentifier('');
+    setPlans([]);
+    setSelectedPlanCode('');
+    setPlansError('');
+    try {
+      const res = await fetch(`${apiBaseUrl}/get_cable_providers.php?_t=${Date.now()}`, {
+        cache: 'no-store',
+      });
+      const text = await res.text();
+      const data = safeJsonParse(text);
+
+      if (
+        !res.ok ||
+        !data?.success ||
+        !Array.isArray(data.providers) ||
+        data.providers.length === 0
+      ) {
+        throw new Error(data?.error || 'Failed to load live cable providers.');
+      }
+
+      const normalized: CableProvider[] = data.providers.map((p: any) => ({
+        identifier: String(p.identifier ?? p.id ?? ''),
+        name: String(p.name ?? p.identifier ?? '').toUpperCase(),
+      })).filter((p: CableProvider) => p.identifier !== '');
+
+      if (normalized.length === 0) {
+        throw new Error('Failed to load live cable providers.');
+      }
+
+      setProviders(normalized);
+      setIdentifier(normalized[0].identifier);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Unable to load cable providers right now.';
+      setProvidersError(message);
+    } finally {
+      setLoadingProviders(false);
+    }
+  }, [apiBaseUrl]);
+
   const loadCablePlans = useCallback(
     async (providerId: string): Promise<void> => {
       if (!providerId || !apiBaseUrl) return;
+      const requestId = ++plansRequestRef.current;
+
       setLoadingPlans(true);
+      setPlansError('');
       setPlans([]);
       setSelectedPlanCode('');
       try {
         const res = await fetch(
-          `${apiBaseUrl}/get_cable_plans.php?identifier=${encodeURIComponent(providerId)}`,
+          `${apiBaseUrl}/get_cable_plans.php?identifier=${encodeURIComponent(providerId)}&_t=${Date.now()}`,
           { cache: 'no-store' }
         );
         const text = await res.text();
         const data = safeJsonParse(text);
-        if (data?.success && Array.isArray(data.plans) && data.plans.length > 0) {
-          const normalized: CablePlan[] = data.plans.map((p: any, i: number) => ({
-            code: String(p.code ?? p.id ?? `plan-${i}`),
-            label: String(p.label ?? p.name ?? p.code ?? `Plan ${i + 1}`),
-            amount: p.amount ?? p.price ?? 0,
-          }));
-          setPlans(normalized);
-          setSelectedPlanCode(normalized[0].code);
+
+        if (requestId !== plansRequestRef.current) return;
+
+        if (
+          !res.ok ||
+          !data?.success ||
+          !Array.isArray(data.plans) ||
+          data.plans.length === 0
+        ) {
+          throw new Error(
+            data?.error || `Failed to load live ${providerId.toUpperCase()} plans.`
+          );
         }
-      } catch (err) {
-        console.error('Failed to load cable plans:', err);
+
+        const normalized: CablePlan[] = data.plans.map((p: any, i: number) => ({
+          code: String(p.code ?? p.id ?? `plan-${i}`),
+          label: String(p.label ?? p.name ?? p.code ?? `Plan ${i + 1}`),
+          amount: p.amount ?? p.price ?? 0,
+        }));
+
+        setPlans(normalized);
+        setSelectedPlanCode(normalized[0].code);
+      } catch (err: unknown) {
+        if (requestId !== plansRequestRef.current) return;
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Unable to load live cable plans right now.';
+        setPlansError(message);
       } finally {
-        setLoadingPlans(false);
+        if (requestId === plansRequestRef.current) {
+          setLoadingPlans(false);
+        }
       }
     },
     [apiBaseUrl]
@@ -1264,7 +1427,13 @@ export default function PeyflexCableRechargeNative() {
   }, [loadWalletBalance]);
 
   useEffect(() => {
-    void loadCablePlans(identifier);
+    void loadCableProviders();
+  }, [loadCableProviders]);
+
+  useEffect(() => {
+    if (identifier) {
+      void loadCablePlans(identifier);
+    }
   }, [identifier, loadCablePlans]);
 
   const activePlan = plans.find((p) => p.code === selectedPlanCode) || null;
@@ -1275,9 +1444,15 @@ export default function PeyflexCableRechargeNative() {
   const cleanPhone = phone.replace(/\D/g, '');
 
   const handleProviderChange = (nextProvider: string): void => {
-    setIdentifier(nextProvider);
+    if (nextProvider === identifier) return;
+    plansRequestRef.current += 1;
+    setPlans([]);
+    setSelectedPlanCode('');
+    setPlansError('');
+    setLoadingPlans(true);
     setCustomerName('');
     setCurrentBouquet('');
+    setIdentifier(nextProvider);
   };
 
   const handleIucChange = (val: string): void => {
@@ -1287,6 +1462,17 @@ export default function PeyflexCableRechargeNative() {
   };
 
   const handleVerifyIuc = async (): Promise<void> => {
+    if (!identifier) {
+      showModal(
+        'Provider Required',
+        'Select a cable TV provider first.',
+        [{ text: 'OK', variant: 'primary' }],
+        'alert-circle-outline',
+        '#d97706'
+      );
+      return;
+    }
+
     if (!cleanIuc || cleanIuc.length < 6) {
       showModal(
         'IUC Required',
@@ -1318,9 +1504,10 @@ export default function PeyflexCableRechargeNative() {
         iuc: cleanIuc,
       });
 
-      const res = await fetch(`${apiBaseUrl}/verify_cable_iuc.php?${params.toString()}`, {
-        cache: 'no-store',
-      });
+      const res = await fetch(
+        `${apiBaseUrl}/verify_cable_iuc.php?${params.toString()}&_t=${Date.now()}`,
+        { cache: 'no-store' }
+      );
       const text = await res.text();
       const data = safeJsonParse(text);
 
@@ -1530,35 +1717,52 @@ export default function PeyflexCableRechargeNative() {
 
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Cable Provider</Text>
-              <View style={styles.providerGrid}>
-                {PROVIDERS.map((prov) => {
-                  const active = identifier === prov.id;
-                  return (
-                    <TouchableOpacity
-                      key={prov.id}
-                      activeOpacity={0.8}
-                      disabled={submitting || verifying}
-                      onPress={() => handleProviderChange(prov.id)}
-                      style={[
-                        styles.providerButton,
-                        {
-                          borderColor: active ? prov.accent : '#cbd5e1',
-                          backgroundColor: active ? prov.accent : '#ffffff',
-                        },
-                      ]}
-                    >
-                      <Text
+              {loadingProviders ? (
+                <View style={styles.loadingPlansRow}>
+                  <ActivityIndicator size="small" color="#0284c7" />
+                  <Text style={styles.helperText}>Loading providers...</Text>
+                </View>
+              ) : providersError ? (
+                <View style={styles.errorRow}>
+                  <Text style={styles.errorText}>{providersError}</Text>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      void loadCableProviders();
+                    }}
+                    style={styles.retryButton}
+                  >
+                    <Text style={styles.retryButtonText}>Retry</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.providerGrid}>
+                  {providers.map((prov) => {
+                    const active = identifier === prov.identifier;
+                    return (
+                      <TouchableOpacity
+                        key={prov.identifier}
+                        activeOpacity={0.8}
+                        disabled={submitting || verifying}
+                        onPress={() => handleProviderChange(prov.identifier)}
                         style={[
-                          styles.providerButtonText,
-                          active && styles.providerButtonTextActive,
+                          styles.providerButton,
+                          active && styles.providerButtonActive,
                         ]}
                       >
-                        {prov.name}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+                        <Text
+                          style={[
+                            styles.providerButtonText,
+                            active && styles.providerButtonTextActive,
+                          ]}
+                        >
+                          {prov.name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
             </View>
 
             <View style={styles.fieldGroup}>
@@ -1575,13 +1779,13 @@ export default function PeyflexCableRechargeNative() {
                 />
                 <TouchableOpacity
                   activeOpacity={0.8}
-                  disabled={verifying || submitting}
+                  disabled={verifying || submitting || !identifier}
                   onPress={() => {
                     void handleVerifyIuc();
                   }}
                   style={[
                     styles.verifyButton,
-                    (verifying || submitting) && styles.buttonDisabled,
+                    (verifying || submitting || !identifier) && styles.buttonDisabled,
                   ]}
                 >
                   {verifying ? (
@@ -1606,10 +1810,25 @@ export default function PeyflexCableRechargeNative() {
               {loadingPlans ? (
                 <View style={styles.loadingPlansRow}>
                   <ActivityIndicator size="small" color="#2563eb" />
-                  <Text style={styles.helperText}>Loading bouquets...</Text>
+                  <Text style={styles.helperText}>Loading live bouquets...</Text>
+                </View>
+              ) : plansError ? (
+                <View style={styles.errorRow}>
+                  <Text style={styles.errorText}>{plansError}</Text>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      void loadCablePlans(identifier);
+                    }}
+                    style={styles.retryButton}
+                  >
+                    <Text style={styles.retryButtonText}>Retry</Text>
+                  </TouchableOpacity>
                 </View>
               ) : plans.length === 0 ? (
-                <Text style={styles.helperText}>No bouquets available for this provider.</Text>
+                <Text style={styles.helperText}>
+                  No bouquets available for this provider.
+                </Text>
               ) : (
                 <ScrollView
                   style={styles.planList}
@@ -1838,9 +2057,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8fafc',
   },
   scrollContent: {
-    padding: 12,
+    padding: 10,
     paddingTop: 40,
-    paddingBottom: 60,
+    paddingBottom: 40,
     gap: 10,
     maxWidth: 820,
     width: '100%',
@@ -1848,10 +2067,11 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: '#ffffff',
+    borderWidth: 1,
     borderColor: '#e2e8f0',
     borderRadius: 10,
-    padding: 12,
-    gap: 12,
+    padding: 10,
+    gap: 10,
   },
   headerRow: {
     flexDirection: 'row',
@@ -1863,7 +2083,7 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#2563eb',
+    color: '#0f172a',
   },
   balanceBadge: {
     backgroundColor: '#eff6ff',
@@ -1888,16 +2108,24 @@ const styles = StyleSheet.create({
   },
   providerGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   providerButton: {
     flex: 1,
-    paddingVertical: 11,
+    minWidth: '30%',
+    paddingVertical: 10,
     paddingHorizontal: 8,
     borderRadius: 6,
     borderWidth: 1,
+    borderColor: '#cbd5e1',
+    backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  providerButtonActive: {
+    borderColor: '#0284c7',
+    backgroundColor: '#0284c7',
   },
   providerButtonText: {
     fontSize: 12,
@@ -1914,7 +2142,7 @@ const styles = StyleSheet.create({
   },
   input: {
     paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderWidth: 1,
     borderColor: '#cbd5e1',
     borderRadius: 6,
@@ -1927,7 +2155,7 @@ const styles = StyleSheet.create({
   },
   verifyButton: {
     paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: '#0284c7',
@@ -1967,6 +2195,31 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#64748b',
   },
+  errorRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 4,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 11,
+    color: '#b91c1c',
+  },
+  retryButton: {
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 4,
+    backgroundColor: '#ffffff',
+  },
+  retryButtonText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#0f172a',
+  },
   planList: {
     maxHeight: 210,
     borderWidth: 1,
@@ -1984,7 +2237,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: '#cbd5e1',
@@ -2037,13 +2290,12 @@ const styles = StyleSheet.create({
   },
   submitButton: {
     width: '100%',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
     borderRadius: 6,
-    backgroundColor: '#2563eb',
+    backgroundColor: '#16a34a',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
   },
   submitButtonDisabled: {
     backgroundColor: '#94a3b8',
@@ -2079,6 +2331,8 @@ const styles = StyleSheet.create({
   receiptValue: {
     fontSize: 12,
     color: '#14532d',
+    flexShrink: 1,
+    textAlign: 'right',
   },
   backButton: {
     flexDirection: 'row',
@@ -2086,13 +2340,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     borderRadius: 10,
     backgroundColor: '#F1F5F9',
-    marginTop: 4,
   },
   backButtonText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
     color: '#0B1B48',
     textAlign: 'center',
@@ -2102,14 +2355,14 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15, 23, 42, 0.58)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 22,
+    padding: 20,
   },
   modalCard: {
     width: '100%',
     maxWidth: 420,
     backgroundColor: '#ffffff',
     borderRadius: 18,
-    padding: 22,
+    padding: 20,
     alignItems: 'center',
     elevation: 12,
   },
@@ -2119,7 +2372,7 @@ const styles = StyleSheet.create({
     borderRadius: 29,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   modalTitle: {
     fontSize: 18,
@@ -2133,7 +2386,7 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     color: '#475569',
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   modalButtonsRow: {
     flexDirection: 'row',
@@ -2142,31 +2395,26 @@ const styles = StyleSheet.create({
   },
   modalButton: {
     flex: 1,
-    minHeight: 46,
+    paddingVertical: 12,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
   },
   modalButtonPrimary: {
     backgroundColor: '#2563eb',
   },
   modalButtonSecondary: {
-    backgroundColor: '#f1f5f9',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+    backgroundColor: '#e2e8f0',
   },
   modalButtonDanger: {
     backgroundColor: '#dc2626',
   },
   modalButtonText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     color: '#ffffff',
-    textAlign: 'center',
   },
   modalButtonSecondaryText: {
-    color: '#334155',
+    color: '#0f172a',
   },
 });

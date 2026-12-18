@@ -294,7 +294,7 @@ const CHECK_TIMEOUT_MS = 6000;
 // Update this value whenever you release a new app build.
 // ======================================================
 
-const CURRENT_APP_VERSION = '1';
+const CURRENT_APP_VERSION = '2';
 
 type Status = 'checking' | 'ok' | 'required';
 
@@ -506,7 +506,7 @@ export default function ForceUpdateGate({
             </Text>
           </TouchableOpacity>
 
-          <TouchableOpacity
+          {/* <TouchableOpacity
             activeOpacity={0.7}
             style={styles.secondaryButton}
             onPress={() => setDismissed(true)}
@@ -514,7 +514,7 @@ export default function ForceUpdateGate({
             <Text style={styles.secondaryButtonText}>
               Remind Me Later
             </Text>
-          </TouchableOpacity>
+          </TouchableOpacity> */}
         </View>
       </View>
     );

@@ -41,9 +41,9 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 // Provider Component
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // const api_url = "https://elexdonpay.com/api_connect"; 
+  const api_url = "https://elexdonpay.com/api_connect"; 
     // const api_url = "https://backend-mailer-1.vercel.app/api/elexdonpay-proxi1";
-    const api_url = "https://backendmailer1.echobyte.com.ng/api/elexdonpay-proxi1";
+    // const api_url = "https://backendmailer1.echobyte.com.ng/api/elexdonpay-proxi1";
       // const api_url = "http://localhost:3001/api/elexdonpay-proxi1";  
   const [userToken, setUserTokenState] = useState<string | null>(null);
   const [userInfo, setUserInfoState] = useState<any | null>(null);

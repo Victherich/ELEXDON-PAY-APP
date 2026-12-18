@@ -1395,7 +1395,7 @@ export default function PeyflexElectricityRechargeNative(): React.JSX.Element {
 
           {/* Amount */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Meter Amount (₦600 - ₦500,000)</Text>
+            <Text style={styles.label} >Meter Amount (Min ₦600 - Max ₦500,000)</Text>
             <TextInput
               style={styles.input}
               keyboardType="numeric"

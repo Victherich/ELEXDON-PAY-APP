@@ -325,6 +325,13 @@ export default function LoginScreen() {
           </TouchableOpacity>
         </View>
 
+          <View style={styles.footerContainer}>
+          {/* <Text style={styles.footerText}>Don't have an account? </Text> */}
+          <TouchableOpacity onPress={() => router.push('/(auth)/forgot-password')}>
+            <Text style={styles.linkText}>Forgot Password</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* <View>
   <TouchableOpacity onPress={() => router.push('/contact')}>
             <Text style={styles.linkText}>contact</Text>
